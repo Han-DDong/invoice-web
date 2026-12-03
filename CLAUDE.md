@@ -28,6 +28,8 @@ npm run typecheck      # tsc --noEmit
 npm run lint           # ESLint (lint:fix로 자동 수정)
 npm run format:check   # Prettier 검사 (format으로 자동 수정)
 npm run test           # Vitest 단위 테스트 (vitest run)
+npx vitest run tests/admin-session.test.ts   # 파일 하나만 실행
+npx vitest run -t "테스트 이름"               # 이름으로 필터 (test:watch는 감시 모드)
 npm run check-all      # typecheck + lint + format:check + test (작업 후 권장)
 npx shadcn@latest add [component-name]
 ```
@@ -51,6 +53,7 @@ UI나 라우트를 바꿨다면 Playwright MCP로 해당 페이지를 직접 확
 
 - `NOTION_API_KEY`, `NOTION_INVOICE_DATABASE_ID`, `NOTION_ITEM_DATABASE_ID`
 - 관리자 영역: `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET`(32자 이상). `getAdminEnv()`로 분리 검증하므로 없어도 공개 영역은 동작합니다.
+- 광고 랜딩/데모: `DEMO_INVOICE_TOKEN`(서버 전용, 노션 페이지 ID, `getDemoInvoiceToken()`), `NEXT_PUBLIC_GA_ID`(G- 형식, 없으면 GA 미로드), `NEXT_PUBLIC_LEAD_FORM_URL`(https 구글폼, 없으면 CTA 카드 숨김). 모두 선택이라 없어도 다른 화면은 동작합니다. 비밀값에는 `NEXT_PUBLIC_`을 붙이지 않습니다.
 - 값은 **database ID**입니다. data source ID가 아닙니다.
 - API 키와 DB ID는 응답 HTML, PDF, 로그, 사용자 노출 에러 문구에 나오면 안 됩니다.
 
@@ -99,6 +102,13 @@ UI나 라우트를 바꿨다면 Playwright MCP로 해당 페이지를 직접 확
 - 순수 로직(노션과 env 비의존, Vitest): `lib/invoice-list-query.ts`(필터 → 정렬 → 페이지), `lib/client-summary.ts`(클라이언트명 공백, 대소문자 정리 후 집계), `lib/client-list-query.ts`, `lib/admin-dashboard.ts`(상태별 집계, 만료/임박(7일), 최근 활동), `lib/relative-time.ts`(KST 절대, 상대 시간).
 - 최근 활동은 별도 로그 저장소 없이 노션 `created_time`(생성), `last_edited_time`(생성 후 1분 넘게 지난 수정)으로 만듭니다. 그래서 노션에서 상태만 바꿔도 "수정"으로 보이고 이력은 최신 1회만 남습니다.
 - 클라이언트 관리는 별도 노션 DB 없이 견적서의 `clientName` 집계입니다. 이름이 바뀌면 다른 클라이언트로 집계됩니다.
+
+### 광고 랜딩과 데모 (`/lp`, `/demo`)
+
+- `/lp`(`app/lp/`)는 `(site)` 그룹 밖이라 Navbar/Footer 없이 최소 헤더와 고지 푸터만 씁니다. `?v=problem|result`로 헤드라인만 A/B 분기하며, 허용 목록 밖은 `default`입니다(`lib/analytics/variant.ts`). 서버가 한 번 해석해 props로 내립니다. 둘 다 `noindex`입니다.
+- `/demo`(`app/(site)/demo/`)는 URL에 토큰 없이 `DEMO_INVOICE_TOKEN`으로 가상 견적서를 보여줍니다(`lib/demo-invoice.ts`). 접근 판정은 공개와 같은 `getAccessibleInvoice`를 거치고, `/demo/pdf`는 공개 PDF 라우트와 같은 처리에 rate limit만 IP당 1분 20회로 넉넉하게 둡니다(NAT 공유 고려).
+- GA4(`components/analytics/analytics-scripts.tsx`)는 `/lp`와 `/demo`에만 로드합니다. `/invoice/[token]`은 토큰이 URL에 있어 `page_location`으로 새므로 절대 넣지 않습니다. 루트 레이아웃에도 넣지 않습니다.
+- 이벤트는 `lib/analytics/events.ts`에 정의하고(lp_view, demo_click, demo_view, pdf_download, lead_click) 광고 시작 후에는 이름과 파라미터를 바꾸지 않습니다. 링크 클릭은 `ClickTracker`가 문서 단위로 위임해 처리하므로(`data-track`, `data-cta-position` 속성, 데모 PDF `href`는 pdf_download) 기존 서버 컴포넌트를 수정하지 않고 계측합니다. 이벤트에 토큰이나 이메일을 넣지 않습니다.
 
 ### UI
 
