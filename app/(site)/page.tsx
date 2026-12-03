@@ -70,7 +70,7 @@ export default function Home() {
         <CardContent className="space-y-3">
           {/* break-all: 좁은 모바일 화면에서 긴 URL이 넘치지 않도록 줄바꿈 */}
           <code className="block rounded-lg bg-muted px-4 py-3.5 font-mono text-sm break-all">
-            https://yourdomain.com/invoice/[견적서ID]
+            {'https://<서비스 주소>/invoice/[견적서ID]'}
           </code>
           <p className="text-sm text-muted-foreground">
             발행자가 보낸 링크의 [견적서ID] 부분은 각 견적서마다 고유한

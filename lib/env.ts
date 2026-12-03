@@ -34,6 +34,17 @@ export function getServerEnv(): ServerEnv {
   return cachedEnv
 }
 
+/**
+ * 광고용 데모 견적서의 공유 토큰(노션 페이지 ID)을 반환합니다. 설정하지 않으면 null입니다.
+ * 데모 경로(/demo)는 URL에 토큰을 싣지 않고 서버에서 이 값으로 조회하므로,
+ * 분석 스크립트가 있는 페이지의 주소로 토큰이 새지 않습니다.
+ * 필수 환경변수가 아니므로 getServerEnv와 분리해, 설정이 없어도 다른 페이지는 동작합니다.
+ */
+export function getDemoInvoiceToken(): string | null {
+  const value = process.env.DEMO_INVOICE_TOKEN?.trim()
+  return value ? value : null
+}
+
 // 관리자 인증 환경변수 스키마 (Phase 5, Task 013-A)
 // 공개 견적서 조회에는 필요 없으므로 서버 환경변수와 분리해, 관리자 설정이 없어도 공개 페이지는 동작합니다.
 const adminEnvSchema = z.object({
