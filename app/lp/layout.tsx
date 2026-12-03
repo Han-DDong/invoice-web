@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { FileText } from 'lucide-react'
 
 import { AnalyticsScripts } from '@/components/analytics/analytics-scripts'
+import { InfoLinks } from '@/components/site/info-links'
 import { containerWidthClass, siteConfig } from '@/lib/site'
 import { cn } from '@/lib/utils'
 
@@ -42,6 +43,7 @@ export default function LandingLayout({
             폼(Google Forms)에서는 입력하신 항목만 수집합니다. 데모 견적서는
             가상 데이터입니다.
           </p>
+          <InfoLinks className="mt-3" />
         </div>
       </footer>
     </>
