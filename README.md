@@ -31,13 +31,16 @@ npm run dev
 
 ### 환경변수
 
-| 이름                         | 설명                             |
-| ---------------------------- | -------------------------------- |
-| `NOTION_API_KEY`             | 노션 통합(Integration) 시크릿 키 |
-| `NOTION_INVOICE_DATABASE_ID` | 견적서 DB의 데이터베이스 ID      |
-| `NOTION_ITEM_DATABASE_ID`    | 견적 항목 DB의 데이터베이스 ID   |
+| 이름                         | 설명                                                |
+| ---------------------------- | --------------------------------------------------- |
+| `NOTION_API_KEY`             | 노션 통합(Integration) 시크릿 키                    |
+| `NOTION_INVOICE_DATABASE_ID` | 견적서 DB의 데이터베이스 ID                         |
+| `NOTION_ITEM_DATABASE_ID`    | 견적 항목 DB의 데이터베이스 ID                      |
+| `DEMO_INVOICE_TOKEN`         | 광고용 데모 견적서의 노션 페이지 ID (서버 전용)     |
+| `NEXT_PUBLIC_GA_ID`          | GA4 측정 ID (`G-`로 시작, `/lp`와 `/demo`에만 로드) |
+| `NEXT_PUBLIC_LEAD_FORM_URL`  | 사용 의향 구글폼 https URL (없으면 폼 CTA 숨김)     |
 
-스키마 검증은 `lib/env.ts`에서 수행합니다.
+스키마 검증은 `lib/env.ts`에서 수행합니다. 분석 ID와 폼 URL은 비밀이 아니므로 `NEXT_PUBLIC_`을 쓸 수 있고, 키·토큰·비밀번호에는 쓰지 않습니다.
 
 ## 라우트
 
@@ -46,8 +49,13 @@ npm run dev
 | `/`                       | 서비스 소개 (견적서 목록 노출 안 함)                                                               | F011, F012 |
 | `/invoice/[token]`        | 견적서 상세 (공유 토큰 링크로만 진입)                                                              | F001~F004  |
 | `/invoice/[token]/pdf`    | 견적서 PDF 다운로드 (화면과 같은 접근 판정, 실패 시 404/410/500 텍스트, IP당 1분 10회 초과 시 429) | F003       |
+| `/lp`                     | 광고 랜딩 (`?v=problem\|result`로 헤드라인 A/B, 동적 렌더링, noindex)                              | -          |
+| `/demo`                   | 토큰 없는 데모 견적서 (가상 데이터, 노션 호출은 요청 시점, noindex)                                | -          |
+| `/demo/pdf`               | 데모 견적서 PDF (환경변수 토큰 사용, IP당 1분 20회 초과 시 429)                                    | -          |
 | `/unavailable?reason=...` | 접근 불가 안내 (`invalid`, `unpublished`, `expired`, `error`)                                      | F004, F010 |
 | (미매칭 경로)             | 한국어 404 안내 (`app/not-found.tsx`)                                                              | F010       |
+
+분석(GA4)은 `/lp`와 `/demo`에만 로드하며 `/invoice/[token]`에는 없습니다. (토큰이 URL에 있어 수집 방지)
 
 `/invoice/[token]` 세그먼트에는 로딩 스켈레톤(`loading.tsx`)과 에러 경계(`error.tsx`, 다시 시도 지원)가 있습니다.
 루트 레이아웃 오류는 `app/global-error.tsx`가 자체 `<html>`/`<body>`로 처리합니다. (OS 다크 모드 설정을 따름)
@@ -68,6 +76,12 @@ npm run dev
 ```
 app/
   page.tsx                  # 홈 (서비스 소개)
+  lp/
+    layout.tsx              # 광고 랜딩 레이아웃 (최소 헤더, GA4, 고지 푸터)
+    page.tsx                # 광고 랜딩 (?v= 헤드라인 A/B)
+  demo/
+    page.tsx                # 데모 견적서 (토큰 없음)
+    pdf/route.ts            # 데모 PDF Route Handler
   not-found.tsx             # 전역 404 페이지
   global-error.tsx          # 루트 레이아웃까지 대체하는 전역 에러 화면 (Client Component)
   invoice/[token]/
@@ -80,13 +94,18 @@ assets/
   fonts/                    # PDF용 Noto Sans KR (OFL)
 components/
   ui/                       # shadcn/ui 컴포넌트
+  analytics/                # GA4 스크립트, 조회·클릭 이벤트 전송 (/lp, /demo 전용)
+  lp/                       # 랜딩 전용 컴포넌트 (구글폼 CTA 카드)
   layout/                   # navbar, footer, theme-toggle, page-container, status-card
   invoice/                  # 견적서 상세 화면 컴포넌트, PDF 다운로드 버튼
   pdf/                      # PDF 템플릿 (@react-pdf/renderer)
   providers/                # 테마 프로바이더
 lib/
   access.ts                 # 공유 토큰/접근 불가 사유 스키마
+  analytics/                # GA4 이벤트 정의·전송 헬퍼, A/B 변형 파싱
   constants.ts              # 공통 상수 (PDF 파일명 접두사 등)
+  demo-invoice.ts           # 데모 견적서 조회 (환경변수 토큰, 서버 전용)
+  lead-form.ts              # 구글폼 URL 검증
   env.ts                    # 서버 환경변수 스키마
   invoice-access.ts         # 접근 판정 (토큰 형식, 조회, 유효기간)
   invoice-calculations.ts   # 항목 금액/합계 계산 (순수 함수)
@@ -118,7 +137,8 @@ docs/
 2. Project Settings → Environment Variables에 아래 3개를 **Development / Preview / Production** 각각 설정합니다.
    - `NOTION_API_KEY`, `NOTION_INVOICE_DATABASE_ID`, `NOTION_ITEM_DATABASE_ID`
    - 값은 노션 DB URL의 32자리 **database ID**입니다. data source ID가 아닙니다.
-   - `NEXT_PUBLIC_` 접두사를 붙이지 않습니다. (클라이언트 번들에 노출됨)
+   - 광고 설정 3개(`DEMO_INVOICE_TOKEN`, `NEXT_PUBLIC_GA_ID`, `NEXT_PUBLIC_LEAD_FORM_URL`)도 함께 설정합니다.
+   - 비밀값(노션 키, DB ID, 데모 토큰, 관리자 값)에는 `NEXT_PUBLIC_` 접두사를 붙이지 않습니다. (클라이언트 번들에 노출됨)
    - 기본안은 프리뷰와 프로덕션이 **같은 노션 DB**를 쓰는 것입니다. 이 서비스는 조회만 하므로 데이터를 바꾸지 않지만, 프리뷰 링크가 실제 견적서를 보여 준다는 점을 감안해 테스트용 DB를 따로 두려면 Preview 환경에만 다른 ID를 넣습니다.
    - 환경변수는 요청 시점에 검증되므로(`lib/env.ts`) 빌드 자체에는 노션 키가 필요 없습니다. (키 3개를 빈 값으로 덮어쓴 로컬 빌드 성공으로 확인)
 3. 배포 후 프리뷰 도메인에서 확인합니다.
